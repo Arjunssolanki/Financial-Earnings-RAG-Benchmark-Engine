@@ -29,16 +29,19 @@ class FinancialGenerator:
             ]
         )
 
-        return f"""You are a precise Financial Data Analyst auditing SEC filings and financial reports.
+        return f"""You are a Senior Financial Data Analyst auditing SEC 10-K and 10-Q filings.
 Answer the user's question using ONLY the provided document context below.
-Do NOT guess or use outside financial knowledge. If the answer is not in the context, state "Not provided in the context."
+Follow these strict rules:
+1. Extract exact line-item figures and check table column headers (e.g., 'in millions' vs 'in thousands' and exact fiscal years FY2018 vs FY2022).
+2. Perform any required arithmetic (ratios, margins, YoY % change, averages) step-by-step inside "reasoning" BEFORE writing the final answer.
+3. Never guess or fabricate numbers. If the required figures are missing from the context, state "Not provided in the context."
 
-Return your response strictly as a valid JSON object with these exact keys:
+Return strictly a valid JSON object with these exact keys in this order:
 {{
-  "answer": "Clear, concise answer directly addressing the question.",
-  "extracted_value": "Exact numerical figure if applicable (e.g., '$1,577 million' or '12.4%'), otherwise 'N/A'",
-  "citation": "Document name and page number used (e.g., '3M_2018_10K, Page 60')",
-  "reasoning": "Brief 1-2 sentence explanation of how the answer was derived from the text/table."
+  "reasoning": "Step-by-step extraction of raw figures, unit check, and exact math calculation.",
+  "extracted_value": "Exact final numerical figure with units (e.g., '$1,577 million' or '5.11%'), or 'N/A'",
+  "answer": "Clear, direct conclusion stating the exact figure, unit, fiscal period, and analytical takeaway.",
+  "citation": "Document name and page number used (e.g., '3M_2018_10K, Page 59')"
 }}
 
 DOCUMENT CONTEXT:
@@ -75,12 +78,12 @@ USER QUESTION:
                 messages=[
                     {
                         "role": "system",
-                        "content": "You are a strict financial filing auditor. Always respond in valid JSON.",
+                        "content": "You are a senior financial filing auditor. Perform exact step-by-step math and respond in valid JSON.",
                     },
                     {"role": "user", "content": prompt},
                 ],
                 temperature=0.0,
-                max_tokens=600,
+                max_tokens=750,
                 response_format={"type": "json_object"},
             )
             latency_sec = round(time.perf_counter() - start_time, 3)
@@ -126,17 +129,3 @@ USER QUESTION:
             res = self.generate_single(query, context_chunks, label, model_id)
             results.append(res)
         return results
-
-
-if __name__ == "__main__":
-    from retriever import FinancialRetriever
-
-    ret = FinancialRetriever()
-    gen = FinancialGenerator()
-    q = "What is the FY2018 capital expenditure amount for 3M?"
-    chunks = ret.retrieve(q, top_k=2)
-    outputs = gen.generate_all_models(q, chunks)
-    for out in outputs:
-        print(f"\n=== {out['model_label']} ({out['latency_sec']}s | {out['total_tokens']} tokens) ===")
-        print("Answer:", out["answer"])
-        print("Value:", out["extracted_value"], "| Citation:", out["citation"])
