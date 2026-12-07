@@ -307,6 +307,18 @@ Every push to `main` triggers a two-stage CI/CD pipeline:
     - **`financebench_mysql` (`MySQL 8.0`):** Persistent relational storage for 16-metric evaluation logs and live user arena votes.
     - **`financebench_rag_app` (`Python 3.12 + Streamlit + MLflow`):** Serves the interactive benchmarking UI on **port `8501`** and MLflow tracking UI on **port `5000`**.
 
+#### 2. Live Cloud Deployment & Container Management (AWS EC2)
+
+Once the Champion/Challenger quality gate passes, the application runs automatically as a persistent, multi-container service on **AWS EC2**—requiring zero manual `streamlit run` commands after deployment:
+
+- **Live Deployed Application:**
+  - **Streamlit Benchmarking Dashboard:** `http://13.203.201.72:8501`
+  - **MLflow Experiment Tracking UI:** `http://13.203.201.72:5000`
+- **Automated Zero-Touch Startup:** Configured via the `Dockerfile` entrypoint (`python ingest.py && streamlit run app.py`), which automatically builds the ChromaDB vector store on container boot and serves the UI in detached mode (`docker compose up -d`).
+- **Cloud Resource & CI/CD Optimization:**
+  - Enforced **CPU-only PyTorch wheels** (`download.pytorch.org/whl/cpu`) in both `Dockerfile` and GitHub Actions, eliminating ~4 GB of unused NVIDIA CUDA dependencies.
+  - Added automated Docker layer/builder pruning (`docker system prune -af && docker builder prune -af`) and extended SSH command timeouts (`30m`) to guarantee reliable, zero-disk-overflow builds on free-tier AWS EC2 instances.
+
 ![GitHub Actions Champion/Challenger CI/CD Pipeline](assets/phase3_github_actions_cicd.png)
 
 ![Live AWS EC2 Streamlit Deployment](assets/phase3_aws_ec2_live.png)
