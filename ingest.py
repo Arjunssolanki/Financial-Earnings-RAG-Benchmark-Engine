@@ -1,6 +1,7 @@
 import os
 import json
 import hashlib
+from typing import List, Dict
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -9,6 +10,7 @@ os.environ["HF_HOME"] = os.path.abspath("./models")
 os.environ["SENTENCE_TRANSFORMERS_HOME"] = os.path.abspath("./models")
 
 import chromadb
+from pypdf import PdfReader
 from sentence_transformers import SentenceTransformer
 from s3_manager import S3Manager
 
@@ -19,11 +21,13 @@ class FinancialDocumentIngestor:
         dataset_path: str = "data/financebench_merged.jsonl",
         vector_db_path: str = "./vector_db",
         collection_name: str = "financebench_sec_filings",
+        pdf_collection_name: str = "uploaded_financial_pdfs",
         embedding_model_name: str = "BAAI/bge-small-en-v1.5",
     ):
         self.dataset_path = dataset_path
         self.vector_db_path = vector_db_path
         self.collection_name = collection_name
+        self.pdf_collection_name = pdf_collection_name
         self.embedding_model_name = embedding_model_name
 
         print(f"[INFO] Loading local embedding model: {self.embedding_model_name}...")
@@ -136,6 +140,69 @@ class FinancialDocumentIngestor:
         print(
             f"[SUCCESS] Indexed {collection.count()} vectors into '{self.collection_name}' at {self.vector_db_path}"
         )
+
+    def ingest_uploaded_pdf(
+        self, pdf_file, filename: str, chunk_size: int = 1000, overlap: int = 150
+    ) -> int:
+        reader = PdfReader(pdf_file)
+        chunks: List[Dict] = []
+
+        for page_idx, page in enumerate(reader.pages):
+            page_text = (page.extract_text() or "").strip()
+            if not page_text:
+                continue
+
+            start = 0
+            chunk_num = 0
+            while start < len(page_text):
+                end = start + chunk_size
+                piece = page_text[start:end].strip()
+                if piece:
+                    chunk_hash = hashlib.md5(
+                        f"{filename}_{page_idx}_{chunk_num}_{piece[:40]}".encode("utf-8")
+                    ).hexdigest()
+                    enriched = f"Company: Uploaded PDF | Document: {filename} | Page: {page_idx + 1}\n{piece}"
+                    chunks.append(
+                        {
+                            "id": f"pdf_{chunk_hash[:16]}",
+                            "text": enriched,
+                            "metadata": {
+                                "financebench_id": "custom_pdf",
+                                "company": "Uploaded PDF",
+                                "doc_name": filename,
+                                "doc_period": "Custom Upload",
+                                "page_num": str(page_idx + 1),
+                                "question_type": "custom_pdf_extraction",
+                                "chunk_index": chunk_num,
+                            },
+                        }
+                    )
+                    chunk_num += 1
+                start += chunk_size - overlap
+
+        if not chunks:
+            return 0
+
+        pdf_collection = self.chroma_client.get_or_create_collection(
+            name=self.pdf_collection_name,
+            metadata={"hnsw:space": "cosine"},
+        )
+
+        texts = [c["text"] for c in chunks]
+        ids = [c["id"] for c in chunks]
+        metadatas = [c["metadata"] for c in chunks]
+        embeddings = self.embedder.encode(
+            texts, batch_size=32, show_progress_bar=False, normalize_embeddings=True
+        ).tolist()
+
+        pdf_collection.upsert(
+            ids=ids,
+            embeddings=embeddings,
+            documents=texts,
+            metadatas=metadatas,
+        )
+        print(f"[SUCCESS] Indexed {len(chunks)} chunks from PDF '{filename}'.")
+        return len(chunks)
 
 
 if __name__ == "__main__":
