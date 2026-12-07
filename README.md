@@ -314,8 +314,8 @@ Every push to `main` triggers a two-stage CI/CD pipeline:
 Once the Champion/Challenger quality gate passes, the application runs automatically as a persistent, multi-container service on **AWS EC2**—requiring zero manual `streamlit run` commands after deployment:
 
 - **Live Deployed Application:**
-  - **Streamlit Benchmarking Dashboard:** `http://13.203.201.72:8501`
-  - **MLflow Experiment Tracking UI:** `http://13.203.201.72:5000`
+  - **Streamlit Benchmarking Dashboard:** `http://3.109.68.106:8501`
+  - **MLflow Experiment Tracking UI:** `http://3.109.68.106:5000`
 - **Automated Zero-Touch Startup:** Configured via the `Dockerfile` entrypoint (`python ingest.py && streamlit run app.py`), which automatically builds the ChromaDB vector store on container boot and serves the UI in detached mode (`docker compose up -d`).
 - **Cloud Resource & CI/CD Optimization:**
   - Enforced **CPU-only PyTorch wheels** (`download.pytorch.org/whl/cpu`) in both `Dockerfile` and GitHub Actions, eliminating ~4 GB of unused NVIDIA CUDA dependencies.
@@ -324,6 +324,27 @@ Once the Champion/Challenger quality gate passes, the application runs automatic
 ![GitHub Actions Champion/Challenger CI/CD Pipeline](assets/phase3_github_actions_cicd.png)
 
 ![Live AWS EC2 Streamlit Deployment](assets/phase3_aws_ec2_live.png)
+
+## 🖥️ User Guide: How to Use the Application
+
+Once the Streamlit dashboard is open at **`http://3.109.68.106:8501`**, you can audit financial filings and compare models across four interactive tabs:
+
+1. **Configure Sidebar Settings (Left Panel):**
+   - Adjust **Retrieval `top_k`** (default `4` chunks) or upload your own **custom financial PDF** (e.g., quarterly earnings releases or 10-K filings) into an isolated ChromaDB collection.
+   - _(Optional)_ Enter your own `GROQ_API_KEY` if running outside the pre-configured server environment.
+
+2. **Tab 1 — Dataset & Filing Catalog:**
+   - Browse the **FinanceBench** golden SEC filings, inspect ground-truth answers, and verify ingested document chunks.
+
+3. **Tab 2 — Live 3-Model Query Arena (`Goldens & Arena`):**
+   - Select a verified FinanceBench audit question or type your own financial query (including custom PDF questions).
+   - Run **`GPT-OSS-20B`**, **`Qwen3.8-27B`**, and **`GPT-OSS-120B`** side-by-side on the exact same retrieved passages to compare their extracted figures, step-by-step math reasoning, latency, token cost, and citations—and cast blind human preference votes saved to MySQL.
+
+4. **Tab 3 — Automated 16-Metric Benchmark (`Run Eval`):**
+   - Trigger a batch evaluation across Retriever, Generator, RAG Triad, 5-Level Rubric G-Eval, Safety Gates, and Operational metrics, automatically logging runs to **MySQL** and **MLflow** (`http://3.109.68.106:5000`).
+
+5. **Tab 4 — Analytics & Before-vs-After Diagnostics (`Results`):**
+   - View interactive Plotly leaderboards comparing model accuracy, P95 latency, cost per query, safety block rates, and human arena win rates.
 
 ---
 
