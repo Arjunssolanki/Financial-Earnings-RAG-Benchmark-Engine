@@ -1,0 +1,10 @@
+rag_eval_venv/
+.git/
+.github/
+__pycache__/
+*.pyc
+docs/
+assets/
+models/
+vector_db/
+mlflow.db

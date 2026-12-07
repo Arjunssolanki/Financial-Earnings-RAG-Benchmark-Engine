@@ -1,0 +1,40 @@
+services:
+  mysql_db:
+    image: mysql:8.0
+    container_name: financebench_mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-financebench_rag_db}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  rag_benchmark_app:
+    build: .
+    container_name: financebench_rag_app
+    restart: always
+    depends_on:
+      mysql_db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      MYSQL_HOST: mysql_db
+      MYSQL_PORT: 3306
+    ports:
+      - "8501:8501"
+      - "5000:5000"
+    volumes:
+      - ./models:/app/models
+      - ./vector_db:/app/vector_db
+      - ./mlflow.db:/app/mlflow.db
+
+volumes:
+  mysql_data:
