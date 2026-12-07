@@ -1,5 +1,7 @@
 # 📊 Financial Earnings RAG Benchmark Engine
 
+[![Financial RAG MLOps CI/CD Pipeline](https://github.com<Arjunssolanki>/Financial-Earnings-RAG-Benchmark-Engine/actions/workflows/cicd.yaml/badge.svg)](https://github.com<Arjunssolanki>/Financial-Earnings-RAG-Benchmark-Engine/actions/workflows/cicd.yaml)
+
 An end-to-end **Financial Data Analysis & LLMOps Evaluation Platform** that audits SEC 10-K/10-Q filings (using the **FinanceBench** golden dataset) and custom uploaded financial PDFs across **three open-source LLMs** (`GPT-OSS-20B`, `Qwen3.8-27B`, and `GPT-OSS-120B`).
 
 Built to solve a core challenge in financial data analytics: **verifying that Retrieval-Augmented Generation (RAG) systems extract accurate numbers, perform multi-step financial math without hallucinations, enforce safety guardrails, and operate within strict latency and cost budgets.**
