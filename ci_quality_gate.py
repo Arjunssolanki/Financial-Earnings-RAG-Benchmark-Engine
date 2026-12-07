@@ -1,4 +1,3 @@
-import os
 import sys
 import json
 import mlflow
@@ -31,8 +30,7 @@ def run_ci_quality_gate(sample_size: int = 3, top_k: int = 4) -> bool:
     print(f"[INFO] Thresholds: {json.dumps(CHAMPION_THRESHOLDS)}")
 
     ingestor = FinancialDocumentIngestor()
-    if not os.path.exists("vector_db") or not os.listdir("vector_db"):
-        ingestor.build_vector_store(reset_collection=True)
+    ingestor.build_vector_store(reset_collection=True)
 
     records = ingestor.load_records()[:sample_size]
     orchestrator = FinancialRAGOrchestrator()
