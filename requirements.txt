@@ -1,0 +1,11 @@
+streamlit
+groq
+sentence-transformers
+chromadb
+pandas
+numpy
+python-dotenv
+boto3
+mysql-connector-python
+mlflow
+plotly
