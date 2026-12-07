@@ -9,7 +9,8 @@ load_dotenv()
 class S3Manager:
     def __init__(self):
         self.bucket_name = os.getenv("S3_BUCKET_NAME")
-        self.region = os.getenv("AWS_DEFAULT_REGION", "ap-south-1")
+        # self.region = os.getenv("AWS_DEFAULT_REGION", "ap-south-1")
+        self.region = os.getenv("AWS_DEFAULT_REGION") or os.getenv("AWS_REGION") or "ap-south-1"
         self.s3_client = boto3.client(
             "s3",
             aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
