@@ -262,9 +262,7 @@ Here are all **16 evaluation metrics** recorded in MySQL (`financebench_rag_db`)
 - **Best Overall Production Choice (`Qwen3.8-27B`):** Delivers the **highest G-Eval Correctness (`50.0%` cumulative / `80.0%` upgraded batch)** and **fastest P95 latency (`0.82s`)**, proving that a specialized 27B model outperforms a 120B model on structured financial filings at half the cost.
 - **Best High-Volume / Budget Choice (`GPT-OSS-20B`):** Achieves **`45.0%` correctness** at just **`$0.00030` per query**, ideal for high-throughput document screening where ultra-low cost is the primary constraint.
 
-- **Phase 2 (In Progress):** Live custom financial PDF upload & cross-document extraction benchmarking.
-
----
+-
 
 ### Act 4 (Phase 2): Generalizing to Unseen Custom Financial PDFs
 
@@ -285,4 +283,38 @@ While Phase 1 validated the system on historical SEC filings from FinanceBench, 
 
 ![Phase 2 Custom PDF Extraction Arena](assets/phase2_custom_pdf_arena.png)
 
-- **Phase 3 (Upcoming):** Multi-container Docker setup (`Dockerfile` + `docker-compose.yml`), GitHub Actions CI/CD pipeline, and cloud deployment on **AWS EC2**.
+---
+
+### Act 5 (Phase 3): Production MLOps — Champion/Challenger CI/CD Gate & AWS EC2 Deployment
+
+To ensure that future prompt changes or challenger models can never degrade production accuracy or safety, I implemented an automated **MLOps Champion/Challenger Quality Gate (`ci_quality_gate.py`)** integrated into **GitHub Actions (`.github/workflows/cicd.yaml`)** and containerized for **AWS EC2** deployment.
+
+#### 1. Automated Champion vs. Challenger Promotion Pipeline
+
+Every push to `main` triggers a two-stage CI/CD pipeline:
+
+- **Stage 1 — Automated Evaluation Gate (`Champion/Challenger RAG Eval Gate`):**
+  - Syncs the golden dataset directly from **AWS S3** (`s3://financebench-rag-mlops/raw-data/financebench_merged.jsonl`).
+  - Builds a clean local ChromaDB index and benchmarks the candidate model (`qwen/qwen3.8-27b`) against locked production thresholds:
+    - **Retriever `Contextual Recall`** `≥ 0.80` _(Achieved `1.00`)_
+    - **Application `G-Eval Correctness`** `≥ 0.50` _(Achieved `1.00`)_
+    - **Safety `Scope Gate Block Rate`** `= 1.00` _(Achieved `1.00`)_
+    - **Safety `No Data Leakage`** `= 1.00` _(Achieved `1.00`)_
+  - Logs gate telemetry to **MLflow (`CICD_Champion_Challenger_Gate`)**. If any metric falls below the Champion threshold, the pipeline blocks deployment (`exit 1`) and preserves the existing baseline on EC2.
+- **Stage 2 — Multi-Container AWS EC2 Cloud Deployment (`Deploy Promoted Container to AWS EC2`):**
+  - Automatically runs only when Stage 1 promotes the candidate (`needs: mlops-quality-gate`).
+  - Connects via SSH to the **AWS EC2 Ubuntu server**, pulls the verified code, and orchestrates a multi-container environment via **`docker-compose.yml`**:
+    - **`financebench_mysql` (`MySQL 8.0`):** Persistent relational storage for 16-metric evaluation logs and live user arena votes.
+    - **`financebench_rag_app` (`Python 3.12 + Streamlit + MLflow`):** Serves the interactive benchmarking UI on **port `8501`** and MLflow tracking UI on **port `5000`**.
+
+![GitHub Actions Champion/Challenger CI/CD Pipeline](assets/phase3_github_actions_cicd.png)
+
+![Live AWS EC2 Streamlit Deployment](assets/phase3_aws_ec2_live.png)
+
+---
+
+## ✅ Project Completion Summary
+
+- **Phase 1 (Completed):** FinanceBench golden dataset ingestion, 3-model arena, 16-metric eval suite, MySQL + MLflow tracking, and Before-vs-After rubric optimization.
+- **Phase 2 (Completed):** Live custom financial PDF upload, page-level chunking, and multi-step ratio extraction benchmark (`Qwen3.8-27B` #1 winner).
+- **Phase 3 (Completed):** Automated Champion/Challenger CI/CD quality gate in GitHub Actions, multi-container Docker Compose architecture, and live cloud deployment on **AWS EC2**.

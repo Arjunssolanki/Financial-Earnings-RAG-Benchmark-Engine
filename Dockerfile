@@ -13,8 +13,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
+#RUN pip install --no-cache-dir --upgrade pip && \
+#pip install --no-cache-dir -r requirements.txt
 RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir torch --index-url https://pytorch.org && \
     pip install --no-cache-dir -r requirements.txt
+
 
 COPY . .
 
