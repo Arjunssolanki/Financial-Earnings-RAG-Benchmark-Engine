@@ -1,4 +1,4 @@
-@"
+
 rag_eval_venv/
 .env
 docs/
@@ -9,4 +9,5 @@ vector_db/
 mlruns/
 __pycache__/
 *.pyc
-"@ | Out-File -FilePath .gitignore -Encoding utf8
+mlflow.db
+
