@@ -1,0 +1,74 @@
+name: Financial RAG MLOps CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  # ============================================================================
+  # JOB 1: CHAMPION vs. CHALLENGER AUTOMATED QUALITY GATE
+  # ============================================================================
+  mlops-quality-gate:
+    name: Champion/Challenger RAG Eval Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Sync Golden Dataset from AWS S3
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
+          S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
+        run: |
+          python -c "from s3_manager import S3Manager; S3Manager().ensure_dataset_available()"
+
+      - name: Run Champion/Challenger Quality Gate
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.AWS_DEFAULT_REGION }}
+          S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
+          HF_HOME: ./models
+          SENTENCE_TRANSFORMERS_HOME: ./models
+        run: |
+          python ci_quality_gate.py
+
+  # ============================================================================
+  # JOB 2: DEPLOY PROMOTED MODEL TO AWS EC2 (Runs only if Job 1 Passes)
+  # ============================================================================
+  deploy-to-aws-ec2:
+    name: Deploy Promoted Container to AWS EC2
+    runs-on: ubuntu-latest
+    needs: mlops-quality-gate
+
+    steps:
+      - name: Deploy via SSH to EC2
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd ~/Financial-Earnings-RAG-Benchmark-Engine
+            git pull origin main
+            docker compose down
+            docker compose up -d --build
+            docker image prune -f
+            echo "Deployment completed! Streamlit live at http://${{ secrets.EC2_HOST }}:8501"
