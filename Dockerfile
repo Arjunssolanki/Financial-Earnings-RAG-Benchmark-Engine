@@ -14,11 +14,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY requirements.txt .
 
-RUN pip install --no-cache-dir --upgrade pip && \
-    #pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch && \
-    pip install --no-cache-dir --index-url https://pytorch.org torch && \
+#RUN pip install --no-cache-dir --upgrade pip && \
+#pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch && \
+#pip install --no-cache-dir --index-url https://pytorch.org torch && \
+#pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --upgrade pip --root-user-action=ignore && \
+    pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch && \
     pip install --no-cache-dir -r requirements.txt
-
 COPY . .
 
 RUN mkdir -p /app/data /app/models /app/vector_db /app/mlflow_data
