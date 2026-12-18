@@ -17,7 +17,7 @@ services:
       retries: 5
 
   rag_benchmark_app:
-    build: .
+    image: ghcr.io/arjunssolanki/financial-earnings-rag-benchmark-engine:latest
     container_name: financebench_rag_app
     restart: always
     depends_on:
