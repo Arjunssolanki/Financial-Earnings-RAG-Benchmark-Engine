@@ -14,17 +14,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY requirements.txt .
 
-#RUN pip install --no-cache-dir --upgrade pip && \
-#   pip install --no-cache-dir --index-url "https://pytorch.org/whl/cpu" torch && \
-#  pip install --no-cache-dir -r requirements.txt
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch && \
     pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN mkdir -p /app/data /app/models /app/vector_db
+RUN mkdir -p /app/data /app/models /app/vector_db /app/mlflow_data
 
 EXPOSE 8501 5000
 
-CMD ["bash", "-c", "python ingest.py && streamlit run app.py --server.port=8501 --server.address=0.0.0.0"]
+CMD ["bash", "-c", "python ingest.py && mlflow ui --backend-store-uri sqlite:///mlflow_data/mlflow.db --host 0.0.0.0 --port 5000 & streamlit run app.py --server.port=8501 --server.address=0.0.0.0"]

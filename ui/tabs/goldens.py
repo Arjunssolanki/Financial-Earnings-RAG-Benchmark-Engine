@@ -1,9 +1,16 @@
 import streamlit as st
+from hitl_logger import HitlAuditLogger
 from ui.state import load_golden_records, get_core_services
+
+
+@st.cache_resource
+def get_hitl_logger():
+    return HitlAuditLogger()
 
 
 def render_goldens_tab():
     orchestrator, _, db_logger = get_core_services()
+    hitl_logger = get_hitl_logger()
     records = load_golden_records()
 
     st.subheader("🎯 Goldens & 3-Model Live Query Arena")
@@ -12,7 +19,7 @@ def render_goldens_tab():
     )
 
     source_type = st.session_state.get("source_type", "financebench")
-    top_k = st.session_state.get("top_k", 3)
+    top_k = st.session_state.get("top_k", 4)
     company_filter = st.session_state.get("company_filter", "All")
     doc_filter = st.session_state.get("doc_filter", "All")
 
@@ -20,15 +27,19 @@ def render_goldens_tab():
     default_q = ""
 
     if source_type == "financebench" and records:
+        subset = records[:50]
         options = ["Custom Question..."] + [
             f"[{r.get('company', 'N/A')}] {r.get('question', '')[:90]}..."
-            for r in records[:50]
+            for r in subset
         ]
-        choice = st.selectbox("Select a Golden Benchmark Question:", options)
-        if choice != "Custom Question...":
-            idx = options.index(choice) - 1
-            default_q = records[idx].get("question", "")
-            gold_answer_ref = records[idx].get("answer", "")
+        selected_idx = st.selectbox(
+            "Select a Golden Benchmark Question:",
+            range(len(options)),
+            format_func=lambda i: options[i],
+        )
+        if selected_idx > 0:
+            default_q = subset[selected_idx - 1].get("question", "")
+            gold_answer_ref = subset[selected_idx - 1].get("answer", "")
 
     query = st.text_area(
         "Financial Audit Query:",
@@ -43,7 +54,7 @@ def render_goldens_tab():
         elif not st.session_state.get("groq_api_key"):
             st.error("Missing GROQ_API_KEY! Please enter it in the left sidebar.")
         else:
-            with st.spinner("Running Guardrails -> Vector Search -> 3 Open-Source Models..."):
+            with st.spinner("Running Guardrails & PII Vault -> Vector Search -> 3 Models -> AST Math Check..."):
                 res = orchestrator.run_comparison_pipeline(
                     query=query,
                     top_k=top_k,
@@ -65,6 +76,21 @@ def render_goldens_tab():
                 f"🛡️ Blocked by Safety Gate ({res['guardrail_category']}): {res['message']}"
             )
             return
+
+        pii_count = res.get("pii_redacted_count", 0)
+        if pii_count > 0:
+            st.info(
+                f"🔐 **Local PII Vault Active:** Masked **{pii_count}** sensitive entity(ies) before calling Groq APIs and rehydrated locally."
+            )
+
+        if res.get("needs_human_review"):
+            st.warning(
+                f"⚠️ **Human-in-the-Loop Escalation Triggered:** {res.get('escalation_reason')}"
+            )
+        else:
+            st.success(
+                f"✅ **Audit Consensus Verified:** {res.get('escalation_reason')}"
+            )
 
         if stored_gold:
             st.info(f"**Verified Ground-Truth Answer (Golden Reference):** {stored_gold}")
@@ -95,6 +121,13 @@ def render_goldens_tab():
                 st.caption(f"📌 **Citation:** {m_out['citation']}")
                 st.caption(f"🧠 **Reasoning:** {m_out['reasoning']}")
 
+                ast_checks = m_out.get("ast_verified_math", [])
+                if ast_checks:
+                    formatted_checks = ", ".join(
+                        [f"`{c['expression']} = {c['ast_result']}`" for c in ast_checks]
+                    )
+                    st.caption(f"🧮 **AST Verified Math:** {formatted_checks}")
+
                 if st.button("👍 Vote Best Model", key=f"vote_{idx}_{m_out['model_id']}"):
                     db_logger.log_user_feedback(
                         source_type=source_type,
@@ -103,3 +136,30 @@ def render_goldens_tab():
                         winning_model_id=m_out["model_id"],
                     )
                     st.toast(f"Saved vote for {m_out['model_label']} to MySQL!")
+
+        if res.get("needs_human_review"):
+            st.divider()
+            st.markdown("### 🧑‍⚖️ Human-in-the-Loop Audit Sign-Off")
+            with st.form("hitl_signoff_form"):
+                model_choices = [m["model_label"] for m in res["model_outputs"]] + ["Manual Override"]
+                chosen_model = st.selectbox("Select Authoritative Source:", model_choices)
+                default_val = ""
+                for m in res["model_outputs"]:
+                    if m["model_label"] == chosen_model:
+                        default_val = str(m.get("extracted_value", ""))
+                approved_val = st.text_input("Approved Final Figure:", value=default_val)
+                reviewer_notes = st.text_input(
+                    "Auditor Sign-Off Notes:",
+                    placeholder="e.g., Verified against Note 12 table on Page 59.",
+                )
+                submitted = st.form_submit_button("✅ Approve & Log Audit Sign-Off to MySQL")
+                if submitted:
+                    esc_id = hitl_logger.log_escalation(
+                        source_type=source_type,
+                        question=asked_q,
+                        escalation_reason=res.get("escalation_reason", ""),
+                        approved_value=approved_val,
+                        approved_model=chosen_model,
+                        reviewer_notes=reviewer_notes,
+                    )
+                    st.success(f"Audit escalation **{esc_id}** signed off and saved to MySQL!")

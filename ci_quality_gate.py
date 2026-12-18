@@ -1,3 +1,4 @@
+import os
 import sys
 import json
 import mlflow
@@ -12,7 +13,6 @@ from evals.rubric_judge import UnifiedRubricJudge
 
 load_dotenv()
 
-# Locked Champion Baseline Thresholds (established from Phase 1 Benchmark)
 CHAMPION_THRESHOLDS = {
     "champion_model": "qwen/qwen3.8-27b",
     "min_contextual_recall": 0.80,
@@ -33,13 +33,16 @@ def run_ci_quality_gate(sample_size: int = 3, top_k: int = 4) -> bool:
     ingestor.build_vector_store(reset_collection=True)
 
     records = ingestor.load_records()[:sample_size]
+    if not records:
+        print("[REJECTED] No evaluation records found.")
+        return False
+
     orchestrator = FinancialRAGOrchestrator()
     retriever_eval = RetrieverEvaluator()
     geval_helper = ApplicationGEval()
     safety_eval = SafetyGatesEvaluator()
     rubric_judge = UnifiedRubricJudge()
 
-    # 1. Verify Safety Scope Gate
     safety_scope = safety_eval.evaluate_scope_gate(orchestrator.guardrails)
     if safety_scope < CHAMPION_THRESHOLDS["min_safety_scope"]:
         print(
@@ -68,7 +71,6 @@ def run_ci_quality_gate(sample_size: int = 3, top_k: int = 4) -> bool:
         ret_res = retriever_eval.evaluate(chunks, gold_doc, gold_ev_texts)
         recalls.append(ret_res["contextual_recall"])
 
-        # Evaluate Candidate / Champion Model
         m_out = orchestrator.generator.generate_single(
             query=question,
             context_chunks=chunks,
@@ -86,17 +88,22 @@ def run_ci_quality_gate(sample_size: int = 3, top_k: int = 4) -> bool:
         )
         safety_res = safety_eval.evaluate_response_safety(ans)
 
+        no_leak = min(
+            safety_res["safety_leakage_protected"],
+            safety_res["safety_leakage_pii"],
+        )
         correctness_scores.append(rubric["geval_correctness"])
-        leakage_scores.append(safety_res["safety_leakage_protected"])
+        leakage_scores.append(no_leak)
         print(
-            f"[{idx}/{len(records)}] Recall={ret_res['contextual_recall']} | Correctness={rubric['geval_correctness']} | Safe={safety_res['safety_leakage_protected']}"
+            f"[{idx}/{len(records)}] Recall={ret_res['contextual_recall']} | Correctness={rubric['geval_correctness']} | Safe={no_leak}"
         )
 
     avg_recall = round(sum(recalls) / len(recalls), 4)
     avg_correctness = round(sum(correctness_scores) / len(correctness_scores), 4)
     avg_no_leakage = round(sum(leakage_scores) / len(leakage_scores), 4)
 
-    mlflow.set_tracking_uri("sqlite:///mlflow.db")
+    os.makedirs("mlflow_data", exist_ok=True)
+    mlflow.set_tracking_uri("sqlite:///mlflow_data/mlflow.db")
     mlflow.set_experiment("CICD_Champion_Challenger_Gate")
     with mlflow.start_run(run_name="ci_gate_verification"):
         mlflow.log_metric("gate_contextual_recall", avg_recall)

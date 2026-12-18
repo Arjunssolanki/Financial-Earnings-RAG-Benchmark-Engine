@@ -2,11 +2,9 @@ import os
 import streamlit as st
 from ui.state import get_core_services
 
-
 def render_sidebar():
     orchestrator, ingestor, _ = get_core_services()
 
-    # --- API KEYS SECTION (Matches TechNest UX with Session-Only Storage) ---
     st.sidebar.markdown("### 🔑 API Keys")
     st.sidebar.caption("Keys are stored only in your browser session — never saved to disk.")
 
@@ -30,6 +28,8 @@ def render_sidebar():
         help="Optional separate Groq key for LLM-as-a-Judge evaluations.",
     )
     st.session_state["judge_groq_key"] = judge_key
+    if judge_key:
+        os.environ["JUDGE_GROQ_KEY"] = judge_key
 
     if not groq_key:
         st.sidebar.warning("⚠️ Missing: GROQ_API_KEY. Enter your key above or set it in `.env`.")
@@ -38,7 +38,6 @@ def render_sidebar():
 
     st.sidebar.divider()
 
-    # --- KNOWLEDGE BASE & PDF UPLOADER ---
     st.sidebar.markdown("### 📂 Knowledge Base & PDF")
     kb_choice = st.sidebar.radio(
         "Active Document Source:",
@@ -46,7 +45,7 @@ def render_sidebar():
     )
 
     st.session_state["top_k"] = st.sidebar.slider(
-        "Top-K Retrieved Chunks:", min_value=1, max_value=6, value=3
+        "Top-K Retrieved Chunks:", min_value=1, max_value=6, value=4
     )
 
     if kb_choice == "FinanceBench SEC Filings":
@@ -76,3 +75,11 @@ def render_sidebar():
             )
         else:
             st.sidebar.info("Upload and index a PDF above to query it.")
+
+    st.sidebar.divider()
+    st.sidebar.markdown("### 🛡️ Audit Controls")
+    st.sidebar.caption(
+        "• **Local PII Vault:** Active\n"
+        "• **AST Math Verifier:** Active\n"
+        "• **HITL Tolerance:** 2.0% variance"
+    )

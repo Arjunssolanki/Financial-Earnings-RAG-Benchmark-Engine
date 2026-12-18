@@ -34,7 +34,7 @@ services:
     volumes:
       - ./models:/app/models
       - ./vector_db:/app/vector_db
-      - ./mlflow.db:/app/mlflow.db
+      - ./mlflow_data:/app/mlflow_data
 
 volumes:
   mysql_data:

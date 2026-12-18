@@ -1,3 +1,4 @@
+import os
 import argparse
 from typing import Dict, List
 import mlflow
@@ -29,7 +30,8 @@ class FullSuiteBenchmarkRunner:
         self.ops_eval = OperationalEvaluator()
         self.rubric_judge = UnifiedRubricJudge()
 
-        mlflow.set_tracking_uri("sqlite:///mlflow.db")
+        os.makedirs("mlflow_data", exist_ok=True)
+        mlflow.set_tracking_uri("sqlite:///mlflow_data/mlflow.db")
         mlflow.set_experiment(self.experiment_name)
 
     def run_benchmark(self, sample_size: int = 5, top_k: int = 4):
