@@ -28,7 +28,7 @@ jobs:
       - name: Install Dependencies (CPU-only PyTorch)
         run: |
           python -m pip install --upgrade pip
-          pip install --index-url https://pytorch.org torch
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
           pip install -r requirements.txt
 
       - name: Sync Golden Dataset from AWS S3
