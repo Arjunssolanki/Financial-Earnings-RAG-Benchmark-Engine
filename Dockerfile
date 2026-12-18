@@ -24,4 +24,5 @@ RUN mkdir -p /app/data /app/models /app/vector_db /app/mlflow_data
 
 EXPOSE 8501 5000
 
-CMD ["bash", "-c", "python ingest.py && mlflow ui --backend-store-uri sqlite:///mlflow_data/mlflow.db --host 0.0.0.0 --port 5000 & streamlit run app.py --server.port=8501 --server.address=0.0.0.0"]
+#CMD ["bash", "-c", "python ingest.py && mlflow ui --backend-store-uri sqlite:///mlflow_data/mlflow.db --host 0.0.0.0 --port 5000 & streamlit run app.py --server.port=8501 --server.address=0.0.0.0"]
+CMD ["bash", "-c", "python ingest.py && mlflow server --backend-store-uri sqlite:///mlflow_data/mlflow.db --host 0.0.0.0 --port 5000 --allowed-hosts '*' > /app/mlflow_data/mlflow.log 2>&1 & sleep 3 && streamlit run app.py --server.port=8501 --server.address=0.0.0.0"]
