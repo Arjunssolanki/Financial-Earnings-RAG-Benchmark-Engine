@@ -83,7 +83,7 @@ USER QUESTION:
                     {"role": "user", "content": prompt},
                 ],
                 temperature=0.0,
-                max_tokens=750,
+                max_tokens=3000,
                 response_format={"type": "json_object"},
             )
             latency_sec = round(time.perf_counter() - start_time, 3)
