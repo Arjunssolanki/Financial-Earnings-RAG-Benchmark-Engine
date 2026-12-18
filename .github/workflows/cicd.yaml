@@ -71,6 +71,7 @@ jobs:
             cd ~/Financial-Earnings-RAG-Benchmark-Engine
             git pull origin main
             docker compose down
-            docker image prune -f
+            docker system prune -af
+            docker builder prune -af
             docker compose up -d --build
             echo "Deployment completed! Streamlit live at http://${{ secrets.EC2_HOST }}:8501"
