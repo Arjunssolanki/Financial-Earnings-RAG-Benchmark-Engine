@@ -10,9 +10,6 @@ on:
   workflow_dispatch:
 
 jobs:
-  # ============================================================================
-  # JOB 1: CHAMPION vs. CHALLENGER AUTOMATED QUALITY GATE
-  # ============================================================================
   mlops-quality-gate:
     name: Champion/Challenger RAG Eval Gate
     runs-on: ubuntu-latest
@@ -31,7 +28,7 @@ jobs:
       - name: Install Dependencies (CPU-only PyTorch)
         run: |
           python -m pip install --upgrade pip
-          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install --index-url https://pytorch.org torch
           pip install -r requirements.txt
 
       - name: Sync Golden Dataset from AWS S3
@@ -55,9 +52,6 @@ jobs:
         run: |
           python ci_quality_gate.py
 
-  # ============================================================================
-  # JOB 2: DEPLOY PROMOTED MODEL TO AWS EC2 (Runs only if Job 1 Passes)
-  # ============================================================================
   deploy-to-aws-ec2:
     name: Deploy Promoted Container to AWS EC2
     runs-on: ubuntu-latest
@@ -77,7 +71,6 @@ jobs:
             cd ~/Financial-Earnings-RAG-Benchmark-Engine
             git pull origin main
             docker compose down
-            docker system prune -af
-            docker builder prune -af
+            docker image prune -f
             docker compose up -d --build
             echo "Deployment completed! Streamlit live at http://${{ secrets.EC2_HOST }}:8501"
